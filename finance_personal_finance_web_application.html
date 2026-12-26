@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finance — Personal Finance Web Application</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Chart.js for interactive Cash Flow / Expense Breakdown charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brandBlue: '#1D4ED8',
+            brandGreen: '#16A34A',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth animations for modals, fingerprint scanner, and view transitions */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+    @keyframes scanLine {
+      0% { top: 10%; opacity: 0; }
+      20% { opacity: 1; }
+      80% { opacity: 1; }
+      100% { top: 88%; opacity: 0; }
+    }
+    .animate-scan {
+      animation: scanLine 1.2s ease-in-out infinite;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== GLOBAL TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden max-w-xs w-full bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 transition-all duration-300">
+    <span id="toast-icon" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toast-msg" class="leading-snug">Notification</span>
+  </div>
+
+  <!-- ==================== 1. AUTHENTICATION PORTAL ==================== -->
+  <main id="auth-view" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-sm border border-slate-200/70 p-6 sm:p-8 animate-fade-in">
+      <!-- Brand Identity -->
+      <div class="flex flex-col items-center text-center mb-7">
+        <!-- Custom Stylized SVG "F" Logo with Growth Chart & ₹ Coin Stack -->
+        <div class="w-20 h-20 rounded-2xl shadow-lg overflow-hidden mb-3 flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 ring-1 ring-white/10">
+          <svg viewBox="0 0 100 100" class="w-16 h-16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Finance Logo">
+            <defs>
+              <linearGradient id="fGrad" x1="15" y1="15" x2="85" y2="85" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38BDF8"/>
+                <stop offset="50%" stop-color="#34D399"/>
+                <stop offset="100%" stop-color="#16A34A"/>
+              </linearGradient>
+              <linearGradient id="coinGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FDE047"/>
+                <stop offset="100%" stop-color="#22C55E"/>
+              </linearGradient>
+            </defs>
+            <!-- Growth bars behind F -->
+            <rect x="52" y="54" width="6" height="22" rx="2" fill="#34D399" fill-opacity="0.35"/>
+            <rect x="61" y="44" width="6" height="32" rx="2" fill="#34D399" fill-opacity="0.55"/>
+            <rect x="70" y="34" width="6" height="42" rx="2" fill="#34D399" fill-opacity="0.75"/>
+            <!-- Stylized F letter -->
+            <path d="M24 22H70L64 35H38V47H58L53 59H38V78H24V22Z" fill="url(#fGrad)"/>
+            <!-- Upward Growth Arrow Curve -->
+            <path d="M20 73C38 72 56 58 76 32" stroke="#6EE7B7" stroke-width="4" stroke-linecap="round"/>
+            <path d="M68 33L77 31L75 40" stroke="#6EE7B7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Rupee Coin Stack -->
+            <circle cx="67" cy="69" r="11" fill="#0F172A" stroke="url(#coinGrad)" stroke-width="2.5"/>
+            <text x="67" y="73.5" text-anchor="middle" fill="#86EFAC" font-size="13" font-weight="700" font-family="Inter, sans-serif">₹</text>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-brandBlue">Finance</h1>
+        <p class="text-xs text-slate-500 mt-1">Personal Finance Web Application</p>
+      </div>
+
+      <!-- Primary Action Button: Unlock with fingerprint -->
+      <button id="btn-biometric" type="button"
+        class="w-full min-h-[48px] px-4 py-3 rounded-xl bg-brandGreen hover:bg-green-700 active:scale-[0.99] text-white font-semibold text-sm sm:text-base shadow-md shadow-green-600/20 flex items-center justify-center gap-2.5 transition-all cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/>
+          <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+          <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+          <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+          <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+          <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+          <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+          <path d="M2 16h.01"/>
+          <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+          <path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"/>
+        </svg>
+        Unlock with fingerprint
+      </button>
+
+      <!-- Divider -->
+      <div class="relative my-5">
+        <div class="absolute inset-0 flex items-center">
+          <div class="w-full border-t border-slate-200"></div>
+        </div>
+        <div class="relative flex justify-center text-xs">
+          <span class="bg-white px-3 text-slate-400 font-medium">or sign in with credentials</span>
+        </div>
+      </div>
+
+      <!-- Credential Login Form -->
+      <form id="login-form" class="space-y-4" novalidate>
+        <div>
+          <label for="email-input" class="block text-sm font-medium text-slate-700 mb-1.5">Email or username</label>
+          <input id="email-input" type="text" autocomplete="username" placeholder="vignesh@finance.app"
+            class="w-full min-h-[46px] px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-brandBlue focus:border-brandBlue transition-shadow" />
+        </div>
+
+        <div>
+          <label for="password-input" class="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
+          <div class="relative">
+            <input id="password-input" type="password" autocomplete="current-password" placeholder="Enter your password"
+              class="w-full min-h-[46px] pl-4 pr-11 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-brandBlue focus:border-brandBlue transition-shadow" />
+            <button id="toggle-password" type="button" aria-label="Show password"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer">
+              <!-- Eye Icon -->
+              <svg id="eye-icon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <!-- Eye Off Icon -->
+              <svg id="eye-off-icon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <p id="login-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+
+        <!-- Secondary Action Button: Log in -->
+        <button id="btn-login" type="submit"
+          class="w-full min-h-[48px] px-4 py-3 rounded-xl bg-brandBlue hover:bg-blue-800 active:scale-[0.99] text-white font-semibold text-sm sm:text-base shadow-md shadow-blue-600/20 transition-all cursor-pointer">
+          Log in
+        </button>
+      </form>
+
+      <!-- Compliance Navigation Footer Links -->
+      <footer class="mt-6 pt-5 border-t border-slate-100 text-center">
+        <div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-medium text-brandBlue">
+          <button type="button" data-policy="about" class="hover:underline px-1 py-0.5 cursor-pointer">About</button>
+          <span class="text-slate-300">•</span>
+          <button type="button" data-policy="terms" class="hover:underline px-1 py-0.5 cursor-pointer">Terms</button>
+          <span class="text-slate-300">•</span>
+          <button type="button" data-policy="privacy" class="hover:underline px-1 py-0.5 cursor-pointer">Privacy</button>
+          <span class="text-slate-300">•</span>
+          <button type="button" data-policy="refund" class="hover:underline px-1 py-0.5 cursor-pointer">Refund Policy</button>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3">Nexlevr Internship • anbu-efcf.vercel.app</p>
+      </footer>
+    </div>
+  </main>
+
+  <!-- ==================== 2. INTERACTIVE DASHBOARD ==================== -->
+  <div id="dashboard-view" class="hidden flex-1 flex flex-col min-h-screen">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-900 to-indigo-950 flex items-center justify-center shadow-sm shrink-0">
+            <svg viewBox="0 0 100 100" class="w-7 h-7" fill="none">
+              <path d="M24 22H70L64 35H38V47H58L53 59H38V78H24V22Z" fill="#34D399"/>
+              <circle cx="67" cy="69" r="11" fill="#0F172A" stroke="#86EFAC" stroke-width="3"/>
+              <text x="67" y="73.5" text-anchor="middle" fill="#86EFAC" font-size="13" font-weight="700">₹</text>
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-base font-bold text-brandBlue leading-tight">Finance</h1>
+            <p class="text-xs text-slate-500 truncate">Welcome, Vignesh</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button id="btn-open-add-modal" type="button"
+            class="min-h-[40px] px-3.5 py-2 rounded-xl bg-brandGreen hover:bg-green-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 transition-all cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span class="hidden sm:inline">Add Transaction</span>
+            <span class="sm:hidden">Add</span>
+          </button>
+
+          <button id="btn-logout" type="button"
+            class="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            <span class="hidden sm:inline">Log out</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dashboard Content -->
+    <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 animate-fade-in">
+      <!-- Summary Cards (INR ₹) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Total Balance -->
+        <div class="bg-gradient-to-br from-brandBlue to-blue-800 text-white rounded-2xl p-5 shadow-md shadow-blue-700/15">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-blue-100 uppercase tracking-wider">Total Balance</span>
+            <span class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-sm font-bold">₹</span>
+          </div>
+          <p id="stat-balance" class="text-2xl sm:text-3xl font-extrabold tracking-tight">₹0</p>
+          <p class="text-xs text-blue-100/80 mt-1.5">Net available funds</p>
+        </div>
+
+        <!-- Monthly Income -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/70 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Monthly Income</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-brandGreen flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+                <polyline points="17 6 23 6 23 12"/>
+              </svg>
+            </span>
+          </div>
+          <p id="stat-income" class="text-2xl font-bold text-slate-900">₹0</p>
+          <p class="text-xs text-brandGreen font-medium mt-1.5">+ Inflows recorded</p>
+        </div>
+
+        <!-- Monthly Expenses -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/70 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Monthly Expenses</span>
+            <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/>
+                <polyline points="17 18 23 18 23 12"/>
+              </svg>
+            </span>
+          </div>
+          <p id="stat-expenses" class="text-2xl font-bold text-slate-900">₹0</p>
+          <p class="text-xs text-rose-600 font-medium mt-1.5">- Outflows recorded</p>
+        </div>
+
+        <!-- Savings Rate -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/70 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Savings Rate</span>
+            <span class="w-8 h-8 rounded-lg bg-blue-50 text-brandBlue flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+              </svg>
+            </span>
+          </div>
+          <p id="stat-savings-rate" class="text-2xl font-bold text-slate-900">0%</p>
+          <div class="w-full h-2 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+            <div id="savings-bar" class="h-full bg-brandGreen rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Charts Grid -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Cash Flow Bar Chart -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/70 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Cash Flow Overview</h2>
+              <p class="text-xs text-slate-500">Monthly Income vs Expenses (₹)</p>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-brandBlue">2026</span>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="cashflow-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Expense Breakdown Doughnut Chart -->
+        <div class="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-5 flex flex-col">
+          <div class="mb-4">
+            <h2 class="text-base font-bold text-slate-900">Expense Breakdown</h2>
+            <p class="text-xs text-slate-500">Spending by category</p>
+          </div>
+          <div class="relative h-56 w-full flex-1 flex items-center justify-center">
+            <canvas id="expense-chart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recent Transactions Ledger -->
+      <section class="bg-white rounded-2xl border border-slate-200/70 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Recent Transactions</h2>
+            <p class="text-xs text-slate-500">Live ledger synced with dashboard totals</p>
+          </div>
+
+          <!-- Filter Pills -->
+          <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl w-fit">
+            <button type="button" data-filter="all" class="filter-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition-all cursor-pointer">All</button>
+            <button type="button" data-filter="income" class="filter-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">Income</button>
+            <button type="button" data-filter="expense" class="filter-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer">Expense</button>
+          </div>
+        </div>
+
+        <!-- Transaction List -->
+        <div id="transactions-list" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+          <!-- Populated dynamically via JavaScript -->
+        </div>
+      </section>
+    </div>
+
+    <!-- Subtle Dashboard Footer -->
+    <footer class="border-t border-slate-200/80 bg-white mt-auto">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <p>© 2026 <span class="font-semibold text-brandBlue">Finance</span> • Submitted by Vignesh Thangaraj (V.S.B. Engineering College, Karur)</p>
+        <p>Nexlevr Internship • <span class="text-slate-700 font-medium">anbu-efcf.vercel.app</span></p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODAL: BIOMETRIC FINGERPRINT SCAN ==================== -->
+  <div id="biometric-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl animate-fade-in">
+      <h3 class="text-lg font-bold text-slate-900">Biometric Unlock</h3>
+      <p id="bio-status" class="text-xs text-slate-500 mt-1">Touch your fingerprint sensor...</p>
+
+      <div class="relative w-24 h-24 mx-auto my-6 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center overflow-hidden">
+        <!-- Animated scan bar -->
+        <div id="bio-scan-line" class="absolute left-2 right-2 h-1 bg-brandGreen rounded-full shadow-[0_0_12px_#16A34A] animate-scan"></div>
+        <!-- Fingerprint icon -->
+        <svg id="bio-icon" class="w-14 h-14 text-brandGreen transition-colors duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/>
+          <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+          <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+          <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+          <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+          <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+          <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+          <path d="M2 16h.01"/>
+          <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+        </svg>
+      </div>
+
+      <button id="btn-cancel-bio" type="button"
+        class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-colors cursor-pointer">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD TRANSACTION ==================== -->
+  <div id="add-tx-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Add Transaction</h3>
+        <button id="btn-close-tx-modal" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <form id="tx-form" class="space-y-4">
+        <!-- Type Switcher -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+          <button type="button" id="tx-type-income" data-type="income"
+            class="tx-type-btn py-2 rounded-lg text-sm font-semibold text-slate-600 transition-all cursor-pointer">
+            Income
+          </button>
+          <button type="button" id="tx-type-expense" data-type="expense"
+            class="tx-type-btn py-2 rounded-lg text-sm font-semibold bg-white text-rose-600 shadow-sm transition-all cursor-pointer">
+            Expense
+          </button>
+        </div>
+
+        <div>
+          <label for="tx-desc" class="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+          <input id="tx-desc" type="text" required placeholder="e.g., Freelance Project, Groceries"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brandBlue" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="tx-amount" class="block text-xs font-semibold text-slate-700 mb-1">Amount (₹)</label>
+            <input id="tx-amount" type="number" min="1" step="any" required placeholder="500"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brandBlue" />
+          </div>
+          <div>
+            <label for="tx-category" class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+            <select id="tx-category"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brandBlue">
+              <option value="Food">Food</option>
+              <option value="Transport">Transport</option>
+              <option value="Bills">Bills</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Education">Education</option>
+              <option value="Salary">Salary</option>
+              <option value="Freelance">Freelance</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit"
+          class="w-full min-h-[46px] rounded-xl bg-brandBlue hover:bg-blue-800 text-white font-semibold text-sm shadow-md shadow-blue-600/20 transition-all cursor-pointer">
+          Save Transaction
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: COMPLIANCE POLICIES ==================== -->
+  <div id="policy-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="policy-title" class="text-lg font-bold text-slate-900">Policy</h3>
+        <button id="btn-close-policy" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="policy-body" class="text-sm text-slate-600 leading-relaxed space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+        <!-- Populated dynamically -->
+      </div>
+      <button id="btn-ok-policy" type="button"
+        class="mt-5 w-full py-2.5 rounded-xl bg-brandBlue hover:bg-blue-800 text-white text-sm font-semibold transition-colors cursor-pointer">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    // Policy modal content dictionary
+    const POLICIES = {
+      about: {
+        title: 'About Finance',
+        content: `
+          <p><strong>Finance</strong> is a mobile-first personal finance web application engineered for the <strong>Nexlevr Internship</strong> submission by <strong>Vignesh Thangaraj</strong> (II Year, Computer and Communication Engineering, V.S.B. Engineering College, Karur, Tamil Nadu).</p>
+          <p>Deployed on Vercel edge infrastructure at <strong>anbu-efcf.vercel.app</strong>, the platform provides streamlined dual-path authentication and clear Indian Rupee (₹) monetary tracking.</p>
+        `
+      },
+      terms: {
+        title: 'Terms of Service',
+        content: `
+          <p>By accessing the Finance web application, you agree to use this portal responsibly for personal budgeting and financial evaluation purposes.</p>
+          <p>All analytical summaries and transaction ledgers displayed in this demonstration run locally in your browser session for privacy and evaluation reliability.</p>
+        `
+      },
+      privacy: {
+        title: 'Privacy Policy',
+        content: `
+          <p>We prioritize user confidentiality. Biometric unlock utilizes client-side device authentication simulation and never transmits raw biometric data to external servers.</p>
+          <p>Credential inputs and transaction entries remain strictly inside your local browser state and are cleared upon closing or resetting your session.</p>
+        `
+      },
+      refund: {
+        title: 'Refund Policy',
+        content: `
+          <p>The Finance Personal Finance Web Application is provided free of charge for academic evaluation and personal financial oversight during the Nexlevr Internship program.</p>
+          <p>As no subscription fees are collected, no monetary refunds are applicable. For inquiries, please contact the project maintainer.</p>
+        `
+      }
+    };
+
+    // Initial Mock Transactions (INR ₹)
+    let transactions = [
+      { id: 1, type: 'income', category: 'Salary', desc: 'Internship Stipend', amount: 18000, date: '2026-12-24' },
+      { id: 2, type: 'income', category: 'Freelance', desc: 'Frontend UI Project', amount: 6500, date: '2026-12-20' },
+      { id: 3, type: 'expense', category: 'Food', desc: 'Groceries & Mess Bill', amount: 3200, date: '2026-12-19' },
+      { id: 4, type: 'expense', category: 'Bills', desc: 'Mobile & Broadband', amount: 1199, date: '2026-12-17' },
+      { id: 5, type: 'expense', category: 'Transport', desc: 'College Bus & Fuel', amount: 1450, date: '2026-12-15' },
+      { id: 6, type: 'expense', category: 'Education', desc: 'Cloud Course & Books', amount: 1899, date: '2026-12-12' },
+      { id: 7, type: 'expense', category: 'Shopping', desc: 'Winter Apparel', amount: 2100, date: '2026-12-10' }
+    ];
+
+    let activeFilter = 'all';
+    let selectedTxType = 'expense';
+    let cashflowChartInstance = null;
+    let expenseChartInstance = null;
+    let bioTimeout = null;
+
+    // Helper: Format Indian Rupees (₹)
+    function formatINR(num) {
+      return '₹' + Number(num).toLocaleString('en-IN');
+    }
+
+    // Helper: Show Toast
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      const msg = document.getElementById('toast-msg');
+      msg.textContent = message;
+      icon.className = `w-2.5 h-2.5 rounded-full shrink-0 ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3000);
+    }
+
+    // Switch between Auth View and Dashboard View
+    function enterDashboard(methodText) {
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      showToast(methodText || 'Welcome back, Vignesh!');
+      renderDashboard();
+    }
+
+    function logout() {
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+      document.getElementById('login-form').reset();
+      document.getElementById('login-error').classList.add('hidden');
+      showToast('Logged out safely');
+    }
+
+    // Password Visibility Toggle
+    document.getElementById('toggle-password').addEventListener('click', () => {
+      const input = document.getElementById('password-input');
+      const eye = document.getElementById('eye-icon');
+      const eyeOff = document.getElementById('eye-off-icon');
+      const isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      eye.classList.toggle('hidden', isHidden);
+      eyeOff.classList.toggle('hidden', !isHidden);
+    });
+
+    // Biometric Fingerprint Simulation
+    document.getElementById('btn-biometric').addEventListener('click', () => {
+      const modal = document.getElementById('biometric-modal');
+      const status = document.getElementById('bio-status');
+      const icon = document.getElementById('bio-icon');
+      const scanLine = document.getElementById('bio-scan-line');
+
+      status.textContent = 'Scanning fingerprint...';
+      icon.classList.remove('text-blue-600');
+      icon.classList.add('text-brandGreen');
+      scanLine.classList.remove('hidden');
+      modal.classList.remove('hidden');
+
+      bioTimeout = setTimeout(() => {
+        status.textContent = 'Identity verified! Unlocking...';
+        scanLine.classList.add('hidden');
+        bioTimeout = setTimeout(() => {
+          modal.classList.add('hidden');
+          enterDashboard('Unlocked via fingerprint');
+        }, 550);
+      }, 1350);
+    });
+
+    document.getElementById('btn-cancel-bio').addEventListener('click', () => {
+      clearTimeout(bioTimeout);
+      document.getElementById('biometric-modal').classList.add('hidden');
+    });
+
+    // Standard Credential Login
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email-input').value.trim();
+      const password = document.getElementById('password-input').value.trim();
+      const errorEl = document.getElementById('login-error');
+
+      if (!email || !password) {
+        errorEl.textContent = 'Please enter both your email/username and password.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      if (password.length < 4) {
+        errorEl.textContent = 'Password must be at least 4 characters.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      errorEl.classList.add('hidden');
+      enterDashboard('Signed in successfully');
+    });
+
+    // Logout button
+    document.getElementById('btn-logout').addEventListener('click', logout);
+
+    // Compliance Policy Modals
+    document.querySelectorAll('[data-policy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.policy;
+        const data = POLICIES[key];
+        if (!data) return;
+        document.getElementById('policy-title').textContent = data.title;
+        document.getElementById('policy-body').innerHTML = data.content;
+        document.getElementById('policy-modal').classList.remove('hidden');
+      });
+    });
+
+    function closePolicyModal() {
+      document.getElementById('policy-modal').classList.add('hidden');
+    }
+    document.getElementById('btn-close-policy').addEventListener('click', closePolicyModal);
+    document.getElementById('btn-ok-policy').addEventListener('click', closePolicyModal);
+
+    // Add Transaction Modal Controls
+    const addTxModal = document.getElementById('add-tx-modal');
+    document.getElementById('btn-open-add-modal').addEventListener('click', () => {
+      addTxModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-tx-modal').addEventListener('click', () => {
+      addTxModal.classList.add('hidden');
+    });
+
+    document.querySelectorAll('.tx-type-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedTxType = btn.dataset.type;
+        document.querySelectorAll('.tx-type-btn').forEach((b) => {
+          b.className = 'tx-type-btn py-2 rounded-lg text-sm font-semibold text-slate-600 transition-all cursor-pointer';
+        });
+        if (selectedTxType === 'income') {
+          btn.className = 'tx-type-btn py-2 rounded-lg text-sm font-semibold bg-white text-brandGreen shadow-sm transition-all cursor-pointer';
+        } else {
+          btn.className = 'tx-type-btn py-2 rounded-lg text-sm font-semibold bg-white text-rose-600 shadow-sm transition-all cursor-pointer';
+        }
+      });
+    });
+
+    document.getElementById('tx-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const desc = document.getElementById('tx-desc').value.trim();
+      const amount = parseFloat(document.getElementById('tx-amount').value);
+      const category = document.getElementById('tx-category').value;
+
+      if (!desc || isNaN(amount) || amount <= 0) {
+        showToast('Please enter valid transaction details', true);
+        return;
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+      transactions.unshift({
+        id: Date.now(),
+        type: selectedTxType,
+        category,
+        desc,
+        amount,
+        date: today
+      });
+
+      e.target.reset();
+      addTxModal.classList.add('hidden');
+      showToast(`${selectedTxType === 'income' ? 'Income' : 'Expense'} added (${formatINR(amount)})`);
+      renderDashboard();
+    });
+
+    // Filter Pills
+    document.querySelectorAll('.filter-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        activeFilter = pill.dataset.filter;
+        document.querySelectorAll('.filter-pill').forEach((p) => {
+          p.className = 'filter-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+        });
+        pill.className = 'filter-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition-all cursor-pointer';
+        renderTransactions();
+      });
+    });
+
+    // Render Summary, Transactions, and Charts
+    function renderDashboard() {
+      const income = transactions
+        .filter((t) => t.type === 'income')
+        .reduce((sum, t) => sum + t.amount, 0);
+      const expenses = transactions
+        .filter((t) => t.type === 'expense')
+        .reduce((sum, t) => sum + t.amount, 0);
+      const balance = income - expenses;
+      const savingsRate = income > 0 ? Math.max(0, Math.round(((income - expenses) / income) * 100)) : 0;
+
+      document.getElementById('stat-balance').textContent = formatINR(balance);
+      document.getElementById('stat-income').textContent = formatINR(income);
+      document.getElementById('stat-expenses').textContent = formatINR(expenses);
+      document.getElementById('stat-savings-rate').textContent = `${savingsRate}%`;
+      document.getElementById('savings-bar').style.width = `${savingsRate}%`;
+
+      renderTransactions();
+      renderCharts(income, expenses);
+    }
+
+    function renderTransactions() {
+      const listEl = document.getElementById('transactions-list');
+      const filtered = transactions.filter((t) => activeFilter === 'all' || t.type === activeFilter);
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">No transactions match this filter.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((tx) => {
+        const isInc = tx.type === 'income';
+        return `
+          <div class="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center font-bold text-sm ${
+                isInc ? 'bg-emerald-50 text-brandGreen' : 'bg-rose-50 text-rose-600'
+              }">
+                ${isInc ? '↓' : '↑'}
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-slate-900 truncate">${tx.desc}</p>
+                <p class="text-xs text-slate-500">${tx.category} • ${tx.date}</p>
+              </div>
+            </div>
+            <p class="text-sm font-bold shrink-0 ${isInc ? 'text-brandGreen' : 'text-rose-600'}">
+              ${isInc ? '+' : '-'}${formatINR(tx.amount)}
+            </p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCharts(totalIncome, totalExpense) {
+      // 1. Cash Flow Bar Chart
+      const cfCtx = document.getElementById('cashflow-chart').getContext('2d');
+      if (cashflowChartInstance) cashflowChartInstance.destroy();
+
+      cashflowChartInstance = new Chart(cfCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+          datasets: [
+            {
+              label: 'Income (₹)',
+              data: [15000, 17500, 16200, 19500, totalIncome],
+              backgroundColor: '#16A34A',
+              borderRadius: 6
+            },
+            {
+              label: 'Expenses (₹)',
+              data: [9800, 11200, 10400, 12100, totalExpense],
+              backgroundColor: '#1D4ED8',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { usePointStyle: true, font: { family: 'Inter', size: 12 } }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: (val) => '₹' + val.toLocaleString('en-IN'),
+                font: { family: 'Inter', size: 11 }
+              },
+              grid: { color: '#f1f5f9' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { family: 'Inter', size: 11 } }
+            }
+          }
+        }
+      });
+
+      // 2. Expense Breakdown Doughnut Chart
+      const expTotals = {};
+      transactions
+        .filter((t) => t.type === 'expense')
+        .forEach((t) => {
+          expTotals[t.category] = (expTotals[t.category] || 0) + t.amount;
+        });
+
+      const expLabels = Object.keys(expTotals);
+      const expData = Object.values(expTotals);
+
+      const exCtx = document.getElementById('expense-chart').getContext('2d');
+      if (expenseChartInstance) expenseChartInstance.destroy();
+
+      expenseChartInstance = new Chart(exCtx, {
+        type: 'doughnut',
+        data: {
+          labels: expLabels.length ? expLabels : ['No Expenses'],
+          datasets: [{
+            data: expData.length ? expData : [1],
+            backgroundColor: expData.length
+              ? ['#1D4ED8', '#16A34A', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4']
+              : ['#E2E8F0'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { usePointStyle: true, font: { family: 'Inter', size: 11 }, padding: 12 }
+            }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
